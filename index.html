@@ -44,6 +44,25 @@ body{background-image:url('data:image/webp;base64,UklGRioPAABXRUJQVlA4WAoAAAAgAA
 html,body,*{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='44' viewBox='0 0 36 44'%3E%3Cpath d='M3 2 L3 34 L11.5 26.5 L18 40 L24 37 L17.5 23.5 L30 23 Z' fill='%23ffffff' stroke='%23a47722' stroke-width='3' stroke-linejoin='round'/%3E%3Cpath d='M6 7 L6 28 L12 22.5 L19 36 L21 35 L14.5 21 L25 21 Z' fill='%23fffefa' stroke='%23e0c27a' stroke-width='1' stroke-linejoin='round'/%3E%3C/svg%3E") 3 2, auto!important}
 button,a,[role="button"],input[type="submit"],select{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='44' viewBox='0 0 36 44'%3E%3Cpath d='M3 2 L3 34 L11.5 26.5 L18 40 L24 37 L17.5 23.5 L30 23 Z' fill='%23ffffff' stroke='%23a47722' stroke-width='3' stroke-linejoin='round'/%3E%3Cpath d='M6 7 L6 28 L12 22.5 L19 36 L21 35 L14.5 21 L25 21 Z' fill='%23fffefa' stroke='%23e0c27a' stroke-width='1' stroke-linejoin='round'/%3E%3C/svg%3E") 3 2, pointer!important}
 @media (pointer:coarse){html,body,*{cursor:auto!important}}
+
+/* Interactive toolbox enhancements */
+.tool-card{position:relative;min-width:0;animation:toolRise .42s both;animation-delay:calc(var(--i,0)*24ms)}
+.tool-card .tool{width:100%;height:100%;padding-right:44px}
+.favorite{position:absolute;right:11px;top:11px;width:29px;height:29px;border:1px solid #e6dcc7;border-radius:9px;background:#fffdf8;color:#9b7a3b;font-size:19px;line-height:1;cursor:pointer;transition:transform .2s,background .2s,border-color .2s;z-index:1}
+.favorite:hover{transform:scale(1.12);background:#f3e8ce;border-color:var(--gold)}
+.favorite.saved{background:#f2e7c9;color:#9b7022;border-color:#d4bd85}
+.chip{transition:transform .18s,background .18s,border-color .18s}
+.chip:active{transform:scale(.96)}
+.tool{transition:transform .24s,border-color .24s,box-shadow .24s,background .24s}
+.search input{transition:box-shadow .2s,border-color .2s,transform .2s}
+.search input:focus{box-shadow:0 0 0 4px #b58a3520,0 12px 34px #8d75331a;transform:translateY(-1px)}
+.dialog{transform-origin:center;animation:dialogIn .24s cubic-bezier(.2,.8,.2,1)}
+.btn,.close{transition:transform .16s,filter .16s,box-shadow .16s}
+.btn:hover{filter:brightness(1.06);box-shadow:0 7px 18px #9b742b25;transform:translateY(-1px)}
+.btn:active,.close:active{transform:scale(.97)}
+@keyframes toolRise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@keyframes dialogIn{from{opacity:0;transform:translateY(14px) scale(.975)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.tool-card,.dialog{animation:none!important}*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -76,12 +95,24 @@ const tools=[
 {id:'stopwatch',name:'Stopwatch',cat:'Time',icon:'◷',desc:'Start, pause and reset a stopwatch.'},
 {id:'countdown',name:'Countdown Timer',cat:'Time',icon:'◴',desc:'Run a simple countdown timer.'}
 ];
-const categories=['All',...new Set(tools.map(t=>t.cat))];let active='All',selected=null,watch=null,watchStart=0,elapsed=0;
+const categories=['All','Favorites','Recent',...new Set(tools.map(t=>t.cat))];let active='All',selected=null,watch=null,watchStart=0,elapsed=0;
+const readStore=(key)=>{try{return JSON.parse(localStorage.getItem(key)||'[]')}catch{return []}};
+let favorites=readStore('instrumentum-favorites'),recent=readStore('instrumentum-recent');
+const saveStore=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value))}catch{}};
+
 const $=id=>document.getElementById(id);
-function render(){ $('chips').innerHTML=categories.map(c=>'<button class="chip '+(active===c?'active':'')+'" data-cat="'+c+'">'+c+'</button>').join('');const q=$('search').value.toLowerCase().trim();const list=tools.filter(t=>(active==='All'||t.cat===active)&&(!q||(t.name+' '+t.desc+' '+t.cat).toLowerCase().includes(q)));$('grid').innerHTML=list.map(t=>'<button class="tool" data-id="'+t.id+'"><span class="ico">'+t.icon+'</span><strong>'+t.name+'</strong><small>'+t.desc+'</small></button>').join('');$('count').textContent=list.length;$('empty').style.display=list.length?'none':'block';}
+function render(){
+ $('chips').innerHTML=categories.map(c=>'<button class="chip '+(active===c?'active':'')+'" data-cat="'+c+'">'+c+(c==='Favorites'?' · '+favorites.length:c==='Recent'?' · '+recent.length:'')+'</button>').join('');
+ const q=$('search').value.toLowerCase().trim();
+ let source=active==='Favorites'?tools.filter(t=>favorites.includes(t.id)):active==='Recent'?recent.map(id=>tools.find(t=>t.id===id)).filter(Boolean):tools.filter(t=>active==='All'||t.cat===active);
+ const list=source.filter(t=>!q||(t.name+' '+t.desc+' '+t.cat).toLowerCase().includes(q));
+ $('grid').innerHTML=list.map((t,i)=>'<article class="tool-card" style="--i:'+i+'"><button class="tool" data-id="'+t.id+'"><span class="ico">'+t.icon+'</span><strong>'+t.name+'</strong><small>'+t.desc+'</small></button><button class="favorite '+(favorites.includes(t.id)?'saved':'')+'" data-favorite="'+t.id+'" aria-label="'+(favorites.includes(t.id)?'Remove from':'Add to')+' favorites" title="'+(favorites.includes(t.id)?'Remove from favorites':'Add to favorites')+'">'+(favorites.includes(t.id)?'★':'☆')+'</button></article>').join('');
+ $('count').textContent=list.length;$('empty').style.display=list.length?'none':'block';
+ $('empty').textContent=active==='Favorites'?'No favorites yet. Tap ☆ on any tool to save it.':active==='Recent'?'Your recently used tools will appear here.':'No instruments match your search.';
+}
 function field(label,id,placeholder='',type='text',value=''){return '<label>'+label+'<input id="'+id+'" type="'+type+'" placeholder="'+placeholder+'" value="'+value+'"></label>'}
 function area(label,id,placeholder='Enter text...'){return '<label>'+label+'<textarea id="'+id+'" placeholder="'+placeholder+'"></textarea></label>'}
-function openTool(id){selected=tools.find(t=>t.id===id);if(!selected)return;$('toolTitle').textContent=selected.name;$('fields').innerHTML='';$('actions').innerHTML='';$('result').textContent='';let f='',a='<button class="btn" id="run">Run</button><button class="btn alt" id="reset">Reset</button>';
+function openTool(id){selected=tools.find(t=>t.id===id);if(!selected)return;recent=[id,...recent.filter(x=>x!==id)].slice(0,8);saveStore('instrumentum-recent',recent);render();$('toolTitle').textContent=selected.name;$('fields').innerHTML='';$('actions').innerHTML='';$('result').textContent='';let f='',a='<button class="btn" id="run">Run</button><button class="btn alt" id="reset">Reset</button>';
 switch(id){
 case'percentage':f=field('What is the percentage?','p','e.g. 15','number','15')+field('Of what number?','n','e.g. 200','number','200');break;
 case'basic':f='<div class="calc-shell"><div class="calc-display"><button class="calc-history" id="calcHistory" title="Show calculation history">◷</button><div class="calc-expression" id="calcExpression"></div><div class="calc-value" id="calcValue">0</div></div><div class="calc-keys"><button class="calc-key calc-mode" data-calc="deg">Deg</button><button class="calc-key calc-mode" data-calc="rad">Rad</button><button class="calc-key calc-fn" data-calc="factorial">x!</button><button class="calc-key" data-calc="(">(</button><button class="calc-key" data-calc=")">)</button><button class="calc-key" data-calc="%">%</button><button class="calc-key calc-clear" data-calc="AC">AC</button><button class="calc-key calc-fn" data-calc="inv">Inv</button><button class="calc-key calc-fn" data-calc="sin">sin</button><button class="calc-key calc-fn" data-calc="ln">ln</button><button class="calc-key" data-calc="7">7</button><button class="calc-key" data-calc="8">8</button><button class="calc-key" data-calc="9">9</button><button class="calc-key calc-op" data-calc="/">÷</button><button class="calc-key calc-fn" data-calc="pi">π</button><button class="calc-key calc-fn" data-calc="cos">cos</button><button class="calc-key calc-fn" data-calc="log">log</button><button class="calc-key" data-calc="4">4</button><button class="calc-key" data-calc="5">5</button><button class="calc-key" data-calc="6">6</button><button class="calc-key calc-op" data-calc="*">×</button><button class="calc-key calc-fn" data-calc="e">e</button><button class="calc-key calc-fn" data-calc="tan">tan</button><button class="calc-key calc-fn" data-calc="sqrt">√</button><button class="calc-key" data-calc="1">1</button><button class="calc-key" data-calc="2">2</button><button class="calc-key" data-calc="3">3</button><button class="calc-key calc-op" data-calc="-">−</button><button class="calc-key calc-fn" data-calc="Ans">Ans</button><button class="calc-key calc-fn" data-calc="EXP">EXP</button><button class="calc-key calc-fn" data-calc="^">xʸ</button><button class="calc-key" data-calc="0">0</button><button class="calc-key" data-calc=".">.</button><button class="calc-key calc-equals" data-calc="=">=</button><button class="calc-key calc-op" data-calc="+">+</button></div><div class="calc-history-list" id="calcHistoryList"></div></div>';a='';break;
@@ -204,8 +235,16 @@ document.addEventListener('keydown',keyboard);
 $('fields').querySelector('.calc-keys').addEventListener('click',e=>{const b=e.target.closest('[data-calc]');if(!b)return;const k=b.dataset.calc;try{if(k==='AC'){expr='';paint();return}if(k==='='){calculate();return}if(k==='deg'){deg=true;document.querySelectorAll('[data-calc="deg"],[data-calc="rad"]').forEach(x=>x.classList.toggle('calc-mode-active',x.dataset.calc===(deg?'deg':'rad')));return}if(k==='rad'){deg=false;document.querySelectorAll('[data-calc="deg"],[data-calc="rad"]').forEach(x=>x.classList.toggle('calc-mode-active',x.dataset.calc===(deg?'deg':'rad')));return}if(k==='inv'){inv=!inv;b.textContent=inv?'Inv ✓':'Inv';return}if(k==='factorial'){insert('!');return}if(k==='pi'){insert('π');return}if(k==='e'){insert('e');return}if(k==='sqrt'){insert(inv?'sqrt(':'sqrt(');return}if(['sin','cos','tan','ln','log'].includes(k)){insert((inv?'':'')+k+'(');return}if(k==='Ans'){insert('Ans');return}if(k==='EXP'){insert('e');return}insert(k)}catch(err){val.textContent='Error';exp.textContent=err.message}});$('calcHistory').onclick=()=>list.classList.toggle('show');document.querySelectorAll('[data-calc="deg"],[data-calc="rad"]').forEach(x=>x.classList.toggle('calc-mode-active',x.dataset.calc===(deg?'deg':'rad')));paint();}
 function bindStopwatch(){let laps=[],lastLap=0;const fmt=t=>{let cs=Math.floor(t/10),m=Math.floor(cs/6000),s=Math.floor(cs/100)%60,c=cs%100;return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')+'.'+String(c).padStart(2,'0')};const paint=()=>{let t=elapsed;$('clock').textContent=fmt(t);$('watchRing').style.setProperty('--progress',(t%60000)/60000*100)};const renderLaps=()=>{$('lapCount').textContent=laps.length+' '+(laps.length===1?'lap':'laps');$('lapList').innerHTML=laps.length?laps.map((l,i)=>'<div class="lap-row"><span>#'+(i+1)+'</span><em>'+fmt(l.split)+'</em><strong>'+fmt(l.total)+'</strong></div>').reverse().join(''):'<p class="lap-empty">Your lap times will appear here.</p>';$('export').disabled=!laps.length};const current=()=>watch?performance.now()-watchStart:elapsed;paint();renderLaps();$('start').onclick=()=>{if(watch)return;watchStart=performance.now()-elapsed;watch=setInterval(()=>{elapsed=performance.now()-watchStart;paint()},30);$('lap').disabled=false};$('pause').onclick=()=>{if(!watch)return;clearInterval(watch);watch=null;elapsed=performance.now()-watchStart;paint();$('lap').disabled=true};$('lap').onclick=()=>{if(!watch)return;let total=current();laps.push({total,split:total-lastLap});lastLap=total;renderLaps()};$('export').onclick=()=>{if(!laps.length)return;const rows=[['Lap','Lap time','Total time'],...laps.map((l,i)=>[i+1,fmt(l.split),fmt(l.total)])];const csv=rows.map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\\r\\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='instrumentum-stopwatch-laps.csv';a.click();URL.revokeObjectURL(url)};}
 function bindCountdown(){let left=60;$('start').onclick=()=>{if(watch)return;left=Math.max(1,Math.floor(Number($('seconds').value)||60));result('Time remaining: '+left+'s');watch=setInterval(()=>{left--;result('Time remaining: '+left+'s');if(left<=0){clearInterval(watch);watch=null;result('Countdown complete.')}},1000)};$('pause').onclick=()=>{clearInterval(watch);watch=null;result('Paused.')}} 
-$('grid').addEventListener('click',e=>{let b=e.target.closest('[data-id]');if(b)openTool(b.dataset.id)});
+$('grid').addEventListener('click',e=>{
+ let fav=e.target.closest('[data-favorite]');
+ if(fav){const id=fav.dataset.favorite;favorites=favorites.includes(id)?favorites.filter(x=>x!==id):[id,...favorites];saveStore('instrumentum-favorites',favorites);render();return}
+ let b=e.target.closest('[data-id]');if(b)openTool(b.dataset.id)
+});
 $('chips').addEventListener('click',e=>{let b=e.target.closest('[data-cat]');if(b){active=b.dataset.cat;render()}});
-$('search').addEventListener('input',render);$('close').onclick=()=>{$('modal').classList.remove('open');clearInterval(watch);watch=null};$('modal').addEventListener('click',e=>{if(e.target===$('modal'))$('close').click()});document.addEventListener('keydown',e=>{if(e.key==='Escape')$('close').click()});$('year').textContent=new Date().getFullYear();render();
+$('search').addEventListener('input',render);$('close').onclick=()=>{$('modal').classList.remove('open');clearInterval(watch);watch=null};$('modal').addEventListener('click',e=>{if(e.target===$('modal'))$('close').click()});document.addEventListener('keydown',e=>{if(e.key==='Escape')$('close').click()});$('year').textContent=new Date().getFullYear();
+document.addEventListener('keydown',e=>{
+ if((e.key==='/'||((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'))&&!['INPUT','TEXTAREA'].includes(document.activeElement.tagName)){e.preventDefault();$('search').focus();$('search').scrollIntoView({behavior:'smooth',block:'center'})}
+});
+render();
 </script>
 </body></html>
