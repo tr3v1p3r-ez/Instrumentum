@@ -79,7 +79,7 @@ $("#send").addEventListener("click",()=>sendMessage(promptEl.value));
 promptEl.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendMessage(promptEl.value)}});
 document.querySelectorAll("[data-prompt]").forEach(b=>b.addEventListener("click",()=>{promptEl.value=b.dataset.prompt;promptEl.focus()}));
 function newChat(){history=[];activeConversation=null;messagesEl.replaceChildren();welcome.style.display="block";promptEl.value="";renderHistory();promptEl.focus();closeMobileMenu()}
-$("#newChat").addEventListener("click",newChat);$("#mobileNew").addEventListener("click",()=>{$(".sidebar").classList.add("mobile-open");$("#mobileShade").classList.add("open")});$("#mobileShade").addEventListener("click",closeMobileMenu);$("#newChat").addEventListener("click",newChat);
+$("#newChat").addEventListener("click",newChat);$("#mobileNew").addEventListener("click",()=>{$(".sidebar").classList.add("mobile-open");$("#mobileShade").classList.add("open")});$("#mobileShade").addEventListener("click",closeMobileMenu);
 $("#openSettings").addEventListener("click",()=>{$("#apiUrl").value=apiUrl;$("#settingsModal").classList.add("open")});
 $("#closeSettings").addEventListener("click",()=>$("#settingsModal").classList.remove("open"));
 $("#settingsModal").addEventListener("click",e=>{if(e.target.id==="settingsModal")e.currentTarget.classList.remove("open")});
